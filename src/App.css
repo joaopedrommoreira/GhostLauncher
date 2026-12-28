@@ -1,0 +1,988 @@
+/* Unidades em vh: a tela escala igual em monitor e TV. */
+:root {
+  --room: #141414;
+  --wood: #242424;
+  --ink: #f2f2f2;
+  --muted: #a8a8a8;
+  --focus: #ffd447;
+  color: var(--ink);
+  background: var(--room);
+  font-family: "Atkinson Hyperlegible", sans-serif;
+  font-size: 2.4vh;
+  user-select: none;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  overflow: hidden;
+}
+
+.screen {
+  height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+}
+
+header,
+footer {
+  display: flex;
+  align-items: center;
+  padding: 3vh 5vw;
+}
+
+.clock {
+  position: fixed;
+  z-index: 2;
+  top: 3vh;
+  right: 5vw;
+  display: flex;
+  align-items: center;
+  gap: 1.4vh;
+  text-shadow: 0 0.2vh 0.6vh rgb(0 0 0 / 0.8);
+  pointer-events: none;
+}
+
+.clock svg {
+  width: 1.2em;
+  height: 1.2em;
+  filter: drop-shadow(0 0.2vh 0.3vh rgb(0 0 0 / 0.8));
+}
+
+nav {
+  display: flex;
+  gap: 2.5vw;
+}
+
+.tab {
+  color: var(--muted);
+  padding-bottom: 0.6vh;
+  border-bottom: 0.5vh solid transparent;
+}
+
+.tab.active {
+  color: var(--ink);
+  border-color: var(--focus);
+}
+
+.details {
+  align-self: end;
+  padding: 0 5vw 4vh;
+}
+
+h1 {
+  font-family: "Bricolage Grotesque Variable", sans-serif;
+  font-size: 9vh;
+  line-height: 1;
+  margin-bottom: 2vh;
+}
+
+.details p {
+  color: var(--muted);
+}
+
+.details .favorite {
+  color: var(--focus);
+}
+
+.shelf {
+  --spine: 9vh;
+  --gap: 1vh;
+  list-style: none;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gap);
+  height: 46vh;
+  padding: 0 5vw;
+  border-bottom: 2.5vh solid var(--wood);
+}
+
+.case img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.case {
+  position: relative;
+  /* Deslizam as caixas, não a prateleira. */
+  transform: translateX(calc(var(--offset) * -1 * (var(--spine) + var(--gap))));
+  flex: none;
+  width: var(--spine);
+  height: 38vh;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--wood);
+  /* Capinha de DVD: cantos de plástico, brilho na dobra e sombra na outra borda. */
+  border-radius: 0.9vh 0.9vh 0.3vh 0.3vh;
+  box-shadow:
+    inset 0.6vh 0 0 rgb(255 255 255 / 0.16),
+    inset -0.3vh 0 0 rgb(0 0 0 / 0.3),
+    inset 0 0.3vh 0 rgb(255 255 255 / 0.2);
+  transition: width 0.2s ease-out, height 0.2s ease-out, transform 0.2s ease-out;
+}
+
+.case span {
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  /* Nomes compridos terminam em reticências, sem cortar o começo. */
+  max-height: calc(100% - 2vh);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: "Bricolage Grotesque Variable", sans-serif;
+  font-weight: 700;
+  font-size: 3vh;
+}
+
+.case.steam {
+  background: #0d1422;
+  color: var(--ink);
+  border: 0.15vh solid #34425f;
+}
+
+/* A Epic usa preto e cinza. */
+.case.steam.epic {
+  background: #121212;
+  border-color: #4a4a4a;
+}
+
+/* Espaço no topo da lombada para a faixa com a logo da loja. */
+.case.steam:not(.open) {
+  padding-top: 9vh;
+}
+
+.case.steam:not(.open)::before {
+  content: "";
+  position: absolute;
+  top: 8vh;
+  left: 1vh;
+  right: 1vh;
+  border-top: 0.2vh solid #34425f;
+}
+
+.store-logo {
+  position: absolute;
+  top: 1.8vh;
+  left: 50%;
+  width: 5vh;
+  height: 5vh;
+  translate: -50% 0;
+  fill: currentColor;
+}
+
+.case.open .store-logo {
+  top: 2.5vh;
+  width: 8vh;
+  height: 8vh;
+}
+
+/* Loja com logo em imagem: ícone no topo da lombada, marca inteira na caixa aberta. */
+.case.branded {
+  color: var(--ink);
+}
+
+.case.branded img {
+  inset: 2.2vh 1vh auto;
+  width: calc(100% - 2vh);
+  height: 5.5vh;
+  object-fit: contain;
+}
+
+.case.branded:not(.open) {
+  padding-top: 9vh;
+}
+
+.case.branded.open img {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 4vh;
+}
+
+.case.branded.open span {
+  display: none;
+}
+
+/* A caixa escolhida sai da lombada e mostra a capa. */
+.case.open {
+  width: 31vh;
+  height: 44vh;
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: 2.5vh;
+  outline: 0.6vh solid var(--focus);
+  outline-offset: 0.4vh;
+}
+
+.case.open span {
+  writing-mode: horizontal-tb;
+  white-space: normal;
+  font-size: 5vh;
+  line-height: 1;
+}
+
+footer {
+  gap: 3vw;
+  background: var(--wood);
+  color: var(--muted);
+}
+
+kbd {
+  font-family: inherit;
+  display: inline-block;
+  min-width: 1.8em;
+  padding: 0 0.4em;
+  margin-right: 0.3em;
+  text-align: center;
+  color: var(--wood);
+  background: var(--ink);
+  border-radius: 1em;
+}
+
+.notice {
+  position: fixed;
+  /* Por cima da página do jogo, que também dá avisos. */
+  z-index: 1;
+  top: 12vh;
+  right: 5vw;
+  max-width: 40ch;
+  padding: 2vh 3vh;
+  background: var(--ink);
+  color: var(--wood);
+  border-radius: 1vh;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2vh;
+  background: rgb(8 8 8 / 0.94);
+}
+
+.overlay button {
+  font: inherit;
+  font-size: 3.4vh;
+  width: 50vh;
+  padding: 2vh;
+  color: var(--ink);
+  background: var(--wood);
+  border: 0;
+  border-radius: 1vh;
+}
+
+.overlay button.focused {
+  background: var(--focus);
+  color: var(--wood);
+}
+
+.overlay p {
+  max-width: 46ch;
+  text-align: center;
+  margin-bottom: 2vh;
+  white-space: pre-line;
+}
+
+.browser {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--room);
+}
+
+.browser h2,
+.browser > p {
+  padding: 0 5vw;
+}
+
+.browser h2 {
+  font-family: "Bricolage Grotesque Variable", sans-serif;
+  font-size: 6vh;
+  padding-top: 4vh;
+}
+
+.browser > p {
+  color: var(--muted);
+  margin-bottom: 2vh;
+  overflow-wrap: anywhere;
+}
+
+.browser > .error {
+  color: var(--focus);
+}
+
+.browser ul {
+  flex: 1;
+  overflow-y: auto;
+  list-style: none;
+  padding: 0 5vw;
+}
+
+.browser li {
+  display: flex;
+  justify-content: space-between;
+  padding: 1.4vh 2vh;
+  border-radius: 1vh;
+}
+
+.browser li.focused {
+  background: var(--focus);
+  color: var(--wood);
+}
+
+/* A janela da Steam cobre o meio: o texto fica em cima e embaixo dela. */
+.login {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4vh 5vw;
+  text-align: center;
+  background: var(--room);
+}
+
+.login h2 {
+  font-family: "Bricolage Grotesque Variable", sans-serif;
+  font-size: 6vh;
+}
+
+progress {
+  appearance: none;
+  border: 0;
+  height: 1.2vh;
+  background: var(--wood);
+}
+
+progress::-webkit-progress-bar {
+  background: var(--wood);
+}
+
+progress::-webkit-progress-value {
+  background: var(--focus);
+}
+
+.details progress {
+  display: block;
+  width: 50vh;
+  margin: 1.5vh 0;
+}
+
+.details .hint {
+  font-size: 0.8em;
+}
+
+.case progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  z-index: 1;
+}
+
+/* A arte vai até a prateleira, escurecida para não se misturar com os menus.
+   O fim dela fica escondido atrás da prateleira e do rodapé. */
+.backdrop {
+  position: fixed;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  bottom: 6vh;
+  background-size: cover;
+  background-position: center top;
+}
+
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.55);
+}
+
+.backdrop ~ header .tab,
+.backdrop ~ .details p {
+  color: var(--ink);
+}
+
+.backdrop ~ .details .favorite {
+  color: var(--focus);
+}
+
+.picker {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: var(--room);
+  text-align: center;
+}
+
+/* A prévia tem o mesmo tamanho e a mesma sombra do fundo de verdade. */
+.picker img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 90vh;
+  object-fit: cover;
+  object-position: center top;
+  filter: brightness(0.45);
+}
+
+.picker div {
+  position: relative;
+  padding: 3vh 5vw;
+  background: var(--wood);
+}
+
+.picker h2 {
+  font-family: "Bricolage Grotesque Variable", sans-serif;
+  font-size: 4vh;
+  margin-bottom: 1vh;
+}
+
+.letter {
+  position: fixed;
+  top: 18vh;
+  right: 5vw;
+  min-width: 18vh;
+  text-align: center;
+  font-family: "Bricolage Grotesque Variable", sans-serif;
+  font-size: 12vh;
+  line-height: 18vh;
+  color: var(--wood);
+  background: var(--focus);
+  border-radius: 2vh;
+}
+
+.page {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--room);
+}
+
+/* A arte larga do jogo some na cor da sala antes de chegar às conquistas. */
+.hero {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 54vh;
+  background: color-mix(in srgb, var(--game) 45%, var(--room));
+}
+
+.hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+}
+
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, var(--room), transparent 55%),
+    linear-gradient(to right, rgb(20 20 20 / 0.92) 25%, rgb(20 20 20 / 0.35));
+}
+
+.summary {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 5vh;
+  padding: 5vh 5vw 3vh;
+}
+
+.summary > div:last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A mesma capinha de DVD da estante, agora na mão. */
+.poster {
+  position: relative;
+  flex: none;
+  width: 28vh;
+  height: 40vh;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  padding: 2.5vh;
+  color: var(--wood);
+  background: var(--game);
+  border-radius: 0.9vh 0.9vh 0.3vh 0.3vh;
+  box-shadow: 0 1.5vh 4vh rgb(0 0 0 / 0.5);
+}
+
+.poster span {
+  font-family: "Bricolage Grotesque Variable", sans-serif;
+  font-weight: 700;
+  font-size: 4.4vh;
+  line-height: 1;
+}
+
+.poster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.poster::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0.6vh 0 0 rgb(255 255 255 / 0.16),
+    inset -0.3vh 0 0 rgb(0 0 0 / 0.3),
+    inset 0 0.3vh 0 rgb(255 255 255 / 0.2);
+}
+
+.page h1 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 7vh;
+  /* Espaço para as pernas de letras como g e p, que o corte esconderia. */
+  padding-bottom: 0.6vh;
+  margin-bottom: 1vh;
+  text-wrap: balance;
+}
+
+.page .favorite {
+  color: var(--focus);
+}
+
+.page dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1vh 5vh;
+  margin: 1.5vh 0 2.5vh;
+}
+
+.page dt {
+  color: var(--muted);
+}
+
+.page dd {
+  font-size: 3vh;
+}
+
+.summary progress {
+  display: block;
+  width: 60vh;
+  max-width: 100%;
+  margin-bottom: 2.5vh;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.6vh;
+}
+
+.actions button {
+  font: inherit;
+  padding: 1.5vh 3vh;
+  color: var(--ink);
+  background: var(--wood);
+  border: 0;
+  border-radius: 1vh;
+}
+
+.actions button:first-child {
+  min-width: 26vh;
+  font-weight: 700;
+  color: var(--wood);
+  background: var(--ink);
+}
+
+.actions button.focused {
+  color: var(--wood);
+  background: var(--focus);
+  outline: 0.4vh solid var(--focus);
+  outline-offset: 0.4vh;
+}
+
+.achievements {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 5vw;
+}
+
+.achievements h2 {
+  font-family: "Bricolage Grotesque Variable", sans-serif;
+  font-size: 3.4vh;
+}
+
+.achievements h2 span {
+  margin-left: 1vh;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.achievements p {
+  color: var(--muted);
+}
+
+.achievements progress {
+  flex: none;
+  width: 100%;
+  height: 0.8vh;
+  margin: 1vh 0;
+}
+
+.trophies {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 108vh) minmax(40vh, 1fr);
+  gap: 4vh;
+}
+
+/* O respiro em volta deixa o contorno do destaque aparecer inteiro. */
+.trophies ul {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  align-content: start;
+  gap: 1.4vh;
+  margin-left: -1vh;
+  padding: 1vh;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.trophies li {
+  aspect-ratio: 1;
+  scroll-margin: 1vh;
+}
+
+.trophies li img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0.8vh;
+}
+
+.trophies li.locked img {
+  opacity: 0.45;
+}
+
+.trophies li.focused img {
+  opacity: 1;
+  outline: 0.5vh solid var(--focus);
+  outline-offset: 0.2vh;
+}
+
+.trophy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8vh;
+  padding-top: 1vh;
+  overflow: hidden;
+}
+
+.trophy h3 {
+  font-family: "Bricolage Grotesque Variable", sans-serif;
+  font-size: 3.4vh;
+  line-height: 1.1;
+}
+
+.trophy .unlocked {
+  color: var(--ink);
+}
+
+.settings {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: calc(34vh + 5vw) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--room);
+}
+
+.settings h1 {
+  grid-column: 1 / -1;
+  padding: 5vh 5vw 0;
+  font-size: 6vh;
+  margin-bottom: 4vh;
+}
+
+.settings nav {
+  flex-direction: column;
+  gap: 1vh;
+  padding: 0 0 0 5vw;
+}
+
+.settings section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.2vh;
+  overflow-y: auto;
+  padding: 0 5vw 2vh;
+}
+
+.settings h2 {
+  font-family: "Bricolage Grotesque Variable", sans-serif;
+  font-size: 4vh;
+}
+
+.settings p {
+  color: var(--muted);
+  max-width: 60ch;
+  margin-bottom: 1.5vh;
+}
+
+.settings button {
+  font: inherit;
+  font-size: 3vh;
+  text-align: left;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 1vh;
+  padding: 1.8vh 2.5vh;
+}
+
+/* A seção aberta continua marcada enquanto o destaque está nas opções dela. */
+.settings nav button.active {
+  background: var(--wood);
+}
+
+.settings section button {
+  flex: none;
+  width: min(100%, 90vh);
+  display: flex;
+  justify-content: space-between;
+  gap: 3vh;
+  background: var(--wood);
+}
+
+.settings section button[aria-pressed="true"] span:last-child {
+  color: var(--focus);
+  white-space: nowrap;
+}
+
+.settings button.focused,
+.settings nav button.active.focused {
+  background: var(--focus);
+  color: var(--wood);
+}
+
+.settings section button.focused span:last-child {
+  color: var(--wood);
+}
+
+.settings .controls {
+  margin-top: 2vh;
+  color: var(--muted);
+}
+
+.settings .controls h3 {
+  font-size: inherit;
+  color: var(--ink);
+  margin-bottom: 1.2vh;
+}
+
+.settings .controls ul {
+  list-style: none;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 1.2vh 4vh;
+}
+
+.settings footer {
+  grid-column: 1 / -1;
+}
+
+/* Linhas só de leitura, como as atualizações pendentes. */
+.settings .details-list {
+  margin: 1vh 0 0;
+  padding: 0 0 0 2.4vh;
+  color: var(--muted);
+}
+
+.settings .details-list li {
+  margin-bottom: 0.8vh;
+}
+
+.settings section button.option {
+  flex: none;
+  width: min(calc(100% - 4vh), 86vh);
+  margin-left: 4vh;
+}
+
+/* O valor atual das linhas que abrem uma lista. */
+.settings section button:not([aria-pressed]) span + span {
+  color: var(--muted);
+}
+
+.settings section button.focused span + span {
+  color: var(--wood);
+}
+
+.settings .overlay button {
+  flex: none;
+  text-align: center;
+  background: var(--wood);
+}
+
+.settings .overlay button.focused {
+  background: var(--focus);
+}
+
+.settings .overlay p {
+  color: var(--ink);
+}
+
+.userdata {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2vh;
+  padding-top: 6vh;
+  text-align: center;
+  background: var(--room);
+}
+
+.userdata h2 {
+  font-family: "Bricolage Grotesque Variable", sans-serif;
+  font-size: 5vh;
+  max-width: 90vw;
+  overflow-wrap: anywhere;
+}
+
+.userdata p {
+  color: var(--muted);
+  max-width: 60ch;
+}
+
+.userdata footer {
+  align-self: stretch;
+  justify-content: center;
+}
+
+.choices {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4vh;
+  width: min(90vw, 110vh);
+  padding: 1vh;
+}
+
+.userdata button {
+  font: inherit;
+  color: var(--ink);
+  background: var(--wood);
+  border: 0;
+  border-radius: 1vh;
+}
+
+.choices button {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 3vh;
+  padding: 2vh 2.5vh;
+  font-size: 2.8vh;
+  text-align: left;
+}
+
+.userdata button span:last-child:not(:first-child) {
+  color: var(--muted);
+}
+
+.userdata button.focused,
+.userdata button.focused span:last-child {
+  background: var(--focus);
+  color: var(--wood);
+}
+
+.keyboard {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1vh;
+}
+
+.keyboard output {
+  display: block;
+  width: 70vh;
+  min-height: 7vh;
+  padding: 1.5vh;
+  margin-bottom: 1vh;
+  font-size: 3.4vh;
+  overflow-wrap: anywhere;
+  border-bottom: 0.3vh solid var(--focus);
+}
+
+.keyboard > div {
+  display: flex;
+  gap: 1vh;
+}
+
+.keyboard button {
+  min-width: 6.4vh;
+  height: 6.4vh;
+  padding: 0 1.6vh;
+  font-size: 3vh;
+}
+
+.keyboard button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 0.3vh var(--focus);
+}
+
+/* A loja cobre os 90% de cima (PAGE_HEIGHT em store.rs); sobra o rodapé com os botões. */
+.store {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 90vh 10vh;
+  background: var(--room);
+}
+
+.store p {
+  place-self: center;
+  color: var(--muted);
+}
+
+.store footer {
+  padding-block: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .case {
+    transition: none;
+  }
+}

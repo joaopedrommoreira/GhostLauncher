@@ -1,0 +1,64 @@
+/* A janela é transparente: o jogo aparece por trás do escurecido. */
+html.overlay-window,
+html.overlay-window body {
+  background: transparent;
+}
+
+html.overlay-window body {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.guide {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(62vh, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 1.4vh;
+  padding: 6vh 4vh;
+  overflow-y: auto;
+  background: rgb(20 20 20 / 0.96);
+  color: var(--ink);
+}
+
+.guide time {
+  color: var(--muted);
+  font-size: 2.6vh;
+}
+
+.guide h1 {
+  font-family: "Bricolage Grotesque Variable", sans-serif;
+  font-size: 4.6vh;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.guide p {
+  color: var(--muted);
+  font-size: 2.8vh;
+}
+
+.guide h1 + p {
+  margin-bottom: 3vh;
+}
+
+.guide .question {
+  color: var(--ink);
+}
+
+.guide button {
+  flex: none;
+  font: inherit;
+  font-size: 3.2vh;
+  text-align: left;
+  padding: 2vh 2.5vh;
+  color: var(--ink);
+  background: var(--wood);
+  border: 0;
+  border-radius: 1vh;
+}
+
+.guide button.focused {
+  background: var(--focus);
+  color: var(--wood);
+}
