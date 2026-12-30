@@ -169,6 +169,7 @@ export function useSettings(
           "A: clicar (segure para arrastar). X: dois cliques.",
           "B: botão direito. Y: copiar.",
           "LB: Alt+Tab. Segure e use o direcional para escolher.",
+          "RB: teclado na tela.",
           "Start: voltar ao launcher.",
         ],
       },

@@ -12,8 +12,11 @@ use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows_sys::Win32::UI::Input::XboxController::XINPUT_STATE;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{KEYEVENTF_KEYUP, VK_MENU, keybd_event};
+use windows_sys::Win32::UI::Shell::{QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId, SW_MINIMIZE, SetForegroundWindow, ShowWindow,
+    GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId, HWND_TOPMOST, SW_HIDE,
+    SW_MINIMIZE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetForegroundWindow, SetWindowPos,
+    ShowWindow,
 };
 use winreg::RegKey;
 use winreg::enums::HKEY_CURRENT_USER;
@@ -175,12 +178,7 @@ pub fn focus_launcher(app: &AppHandle) {
     let Some(main) = app.get_webview_window("main") else { return };
     let _ = main.unminimize();
     let _ = main.show();
-    // Um toque em Alt conta como entrada do usuário, e o Windows libera a troca de foco.
-    // SAFETY: apertar e soltar uma tecla, sem ponteiros.
-    unsafe {
-        keybd_event(VK_MENU as u8, 0, 0, 0);
-        keybd_event(VK_MENU as u8, 0, KEYEVENTF_KEYUP, 0);
-    }
+    tap_alt();
     let _ = main.set_focus();
     if let Ok(handle) = main.hwnd() {
         take_focus(handle.0 as HWND);
@@ -208,6 +206,7 @@ pub fn enter_desktop(app: &AppHandle) -> Result<(), String> {
     let main = app.get_webview_window("main").ok_or("A janela do launcher sumiu")?;
     let from_game = app.state::<Overlay>().visible.load(Ordering::SeqCst);
     let game = previous(app);
+    crate::store::prepare_keyboard(app).map_err(|e| e.to_string())?;
     // Antes de minimizar: assim o launcher não puxa o foco de volta ao ver a área de trabalho.
     crate::steam_pad::start_desktop(app.clone());
     if from_game {
@@ -216,6 +215,32 @@ pub fn enter_desktop(app: &AppHandle) -> Result<(), String> {
         unsafe { ShowWindow(game, SW_MINIMIZE) };
     }
     main.minimize().map_err(|e| e.to_string())
+}
+
+/// Tela cheia exclusiva: o jogo se minimiza se perder o foco.
+fn exclusive_fullscreen() -> bool {
+    let mut state = 0;
+    // SAFETY: `state` é válido para escrita.
+    unsafe { SHQueryUserNotificationState(&mut state) == 0 && state == QUNS_RUNNING_D3D_FULL_SCREEN }
+}
+
+/// O Windows só deixa trocar o foco depois de uma entrada do usuário, e o controle não conta.
+/// Um toque em Alt conta.
+fn tap_alt() {
+    // SAFETY: apertar e soltar uma tecla, sem ponteiros.
+    unsafe {
+        keybd_event(VK_MENU as u8, 0, 0, 0);
+        keybd_event(VK_MENU as u8, 0, KEYEVENTF_KEYUP, 0);
+    }
+}
+
+/// Espera soltar A, B e Guia (no máximo 1 s), para o jogo não receber o botão que fechou o painel.
+fn wait_release() {
+    let Some(read) = load_reader() else { return };
+    let asked = Instant::now();
+    while buttons(read) & (A | B | GUIDE) != 0 && asked.elapsed() < Duration::from_secs(1) {
+        std::thread::sleep(Duration::from_millis(15));
+    }
 }
 
 pub fn show(app: &AppHandle) {
@@ -236,20 +261,31 @@ pub fn show(app: &AppHandle) {
     }
     state.visible.store(true, Ordering::SeqCst);
     let _ = window.emit_to(LABEL, "overlay-shown", ());
-    let _ = window.show();
-    let _ = window.set_focus();
-    if let Ok(handle) = window.hwnd() {
-        take_focus(handle.0 as HWND);
+    // Com o foco aqui, o jogo para de receber o controle. Em tela cheia exclusiva não dá.
+    let take = !exclusive_fullscreen();
+    let _ = window.set_focusable(take);
+    let Ok(handle) = window.hwnd() else { return };
+    let handle = handle.0 as HWND;
+    // Mostrada por fora do Tauri, para não ativar a janela (e escondida do mesmo jeito).
+    let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW;
+    // SAFETY: um identificador que já fechou só faz a chamada falhar.
+    unsafe { SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0, flags) };
+    if take {
+        tap_alt();
+        let _ = window.set_focus();
+        take_focus(handle);
     }
 }
 
 /// `back` devolve o foco ao jogo.
 pub fn hide(app: &AppHandle, back: bool) {
     app.state::<Overlay>().visible.store(false, Ordering::SeqCst);
-    if let Some(window) = app.get_webview_window(LABEL) {
-        let _ = window.hide();
+    if let Some(handle) = app.get_webview_window(LABEL).and_then(|window| window.hwnd().ok()) {
+        // SAFETY: um identificador que já fechou só faz a chamada falhar.
+        unsafe { ShowWindow(handle.0 as HWND, SW_HIDE) };
     }
     if back {
+        wait_release();
         // SAFETY: um identificador que já fechou só faz a chamada falhar.
         unsafe { SetForegroundWindow(previous(app)) };
     }

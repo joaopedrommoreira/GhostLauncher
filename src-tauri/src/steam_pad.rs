@@ -8,12 +8,13 @@ use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager};
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, POINT, RECT};
+use windows_sys::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromPoint};
 use windows_sys::Win32::System::Threading::{
     OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MOUSEEVENTF_LEFTDOWN,
-    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEINPUT,
+    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEINPUT,
     SendInput, VK_BACK, VK_C, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_LEFT, VK_MENU, VK_RETURN, VK_RIGHT, VK_TAB,
     VK_UP,
 };
@@ -24,7 +25,7 @@ use windows_sys::Win32::UI::Input::XboxController::{
     XINPUT_GAMEPAD_Y, XINPUT_STATE, XInputGetState,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetForegroundWindow, GetSystemMetrics, GetWindowRect, GetWindowThreadProcessId, PostMessageW,
+    GetCursorPos, IsIconic, GetForegroundWindow, GetSystemMetrics, GetWindowRect, GetWindowThreadProcessId, PostMessageW,
     SM_CXSCREEN, SM_CYSCREEN, SetCursorPos, WM_CLOSE,
 };
 
@@ -238,15 +239,71 @@ fn direction(pad: Pad) -> Option<&'static str> {
     }
 }
 
-/// Leva o ponteiro ao meio da janela, para não precisar atravessar a tela.
-fn center_on(window: HWND) {
-    let mut area = RECT { left: 0, top: 0, right: 0, bottom: 0 };
-    // SAFETY: `area` é um RECT válido para escrita.
-    unsafe {
-        if GetWindowRect(window, &mut area) != 0 {
-            SetCursorPos((area.left + area.right) / 2, (area.top + area.bottom) / 2);
+/// Com o teclado na tela aberto, os botões são dele.
+fn keyboard_buttons(app: &AppHandle, pad: Pad, pressed: u16, walking: &mut Option<(&'static str, Instant)>) {
+    if let Some(action) = direction(pad) {
+        let now = Instant::now();
+        match *walking {
+            Some((same, next)) if same == action && now < next => {}
+            Some((same, _)) if same == action => {
+                *walking = Some((action, now + NEXT_REPEAT));
+                crate::store::keyboard_input(app, action);
+            }
+            _ => {
+                *walking = Some((action, now + FIRST_REPEAT));
+                crate::store::keyboard_input(app, action);
+            }
+        }
+    } else {
+        *walking = None;
+    }
+    for (button, action) in [
+        (XINPUT_GAMEPAD_A, "press"),
+        (XINPUT_GAMEPAD_X, "erase"),
+        (XINPUT_GAMEPAD_Y, "space"),
+        (XINPUT_GAMEPAD_LEFT_SHOULDER, "shift"),
+        (XINPUT_GAMEPAD_START, "enter"),
+    ] {
+        if pressed & button != 0 {
+            crate::store::keyboard_input(app, action);
         }
     }
+    if pressed & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0 {
+        crate::store::hide_keyboard(app);
+    }
+}
+
+/// SetCursorPos não faz o Windows mostrar um ponteiro escondido (depois de um toque, ou sem
+/// mouse ligado); um movimento "de verdade" faz.
+fn wake_pointer() {
+    for dx in [1, -1] {
+        let mi = MOUSEINPUT { dx, dy: 0, mouseData: 0, dwFlags: MOUSEEVENTF_MOVE, time: 0, dwExtraInfo: 0 };
+        send(INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi } });
+    }
+}
+
+/// O meio da tela principal.
+fn screen_center() -> POINT {
+    // SAFETY: sem ponteiros.
+    unsafe { POINT { x: GetSystemMetrics(SM_CXSCREEN) / 2, y: GetSystemMetrics(SM_CYSCREEN) / 2 } }
+}
+
+fn point_at(at: POINT) {
+    // SAFETY: sem ponteiros.
+    unsafe { SetCursorPos(at.x, at.y) };
+    wake_pointer();
+}
+
+/// Leva o ponteiro ao meio da janela, para não precisar atravessar a tela. A janela pode estar
+/// fora de todas as telas (a Steam tem algumas assim): aí vai para o meio da principal.
+fn center_on(window: HWND) {
+    let mut area = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    // SAFETY: `area` é um RECT válido para escrita; identificadores inválidos só falham.
+    let found = unsafe { IsIconic(window) == 0 && GetWindowRect(window, &mut area) != 0 };
+    let middle = POINT { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 };
+    // SAFETY: `middle` é passado por valor.
+    let visible = found && !unsafe { MonitorFromPoint(middle, MONITOR_DEFAULTTONULL) }.is_null();
+    point_at(if visible { middle } else { screen_center() });
 }
 
 fn run(app: AppHandle, mine: u64, target: Target) {
@@ -320,36 +377,7 @@ fn run(app: AppHandle, mine: u64, target: Target) {
             mouse_event(MOUSEEVENTF_WHEEL, wheel);
         }
         if store && crate::store::keyboard_open() {
-            if let Some(action) = direction(pad) {
-                let now = Instant::now();
-                match walking {
-                    Some((same, next)) if same == action && now < next => {}
-                    Some((same, _)) if same == action => {
-                        walking = Some((action, now + NEXT_REPEAT));
-                        crate::store::keyboard_input(&app, action);
-                    }
-                    _ => {
-                        walking = Some((action, now + FIRST_REPEAT));
-                        crate::store::keyboard_input(&app, action);
-                    }
-                }
-            } else {
-                walking = None;
-            }
-            for (button, action) in [
-                (XINPUT_GAMEPAD_A, "press"),
-                (XINPUT_GAMEPAD_X, "erase"),
-                (XINPUT_GAMEPAD_Y, "space"),
-                (XINPUT_GAMEPAD_LEFT_SHOULDER, "shift"),
-                (XINPUT_GAMEPAD_START, "enter"),
-            ] {
-                if pressed & button != 0 {
-                    crate::store::keyboard_input(&app, action);
-                }
-            }
-            if pressed & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0 {
-                crate::store::hide_keyboard(&app);
-            }
+            keyboard_buttons(&app, pad, pressed, &mut walking);
             continue;
         }
         if store && pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER != 0 {
@@ -451,8 +479,7 @@ fn run_desktop(app: AppHandle, mine: u64) {
     let mut walking: Option<(&str, Instant)> = None;
     // (janela, é o jogo, quando foi conferido): listar processos a cada instante seria caro.
     let mut checked: Option<(isize, bool, Instant)> = None;
-    // SAFETY: sem ponteiros.
-    unsafe { SetCursorPos(GetSystemMetrics(SM_CXSCREEN) / 2, GetSystemMetrics(SM_CYSCREEN) / 2) };
+    point_at(screen_center());
 
     while CURRENT.load(Ordering::SeqCst) == mine {
         thread::sleep(TICK);
@@ -492,8 +519,19 @@ fn run_desktop(app: AppHandle, mine: u64) {
                 }
             };
             if game {
+                crate::store::hide_keyboard(&app);
                 continue;
             }
+        }
+
+        if crate::store::keyboard_open() {
+            keyboard_buttons(&app, pad, pressed, &mut walking);
+            continue;
+        }
+        if pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER != 0 && !holding_alt && !holding_click {
+            crate::store::show_keyboard(&app);
+            walking = None;
+            continue;
         }
 
         // Com LB segurado, o direcional escolhe a janela do Alt+Tab.
@@ -567,6 +605,7 @@ fn run_desktop(app: AppHandle, mine: u64) {
             break;
         }
     }
+    crate::store::hide_keyboard(&app);
     // Nada pode ficar preso.
     if holding_click {
         mouse(MOUSEEVENTF_LEFTUP);

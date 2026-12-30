@@ -986,3 +986,45 @@ progress::-webkit-progress-value {
     transition: none;
   }
 }
+
+/* Mod Manager: no lugar da estante. */
+.mods {
+  grid-row: 2 / 4;
+  align-self: center;
+  max-width: 110vh;
+  padding: 0 5vw;
+}
+
+.mods p {
+  color: var(--muted);
+  margin-bottom: 3vh;
+}
+
+.mods button {
+  font: inherit;
+  font-weight: 700;
+  padding: 2vh 5vh;
+  color: var(--room);
+  background: var(--focus);
+  border: 0;
+  border-radius: 1vh;
+  margin-bottom: 3vh;
+}
+
+.mods button:disabled {
+  opacity: 0.5;
+}
+
+.mods dl div {
+  display: flex;
+  gap: 2vh;
+  margin-bottom: 0.8vh;
+}
+
+.mods dt {
+  min-width: 26vh;
+}
+
+.mods dd {
+  color: var(--muted);
+}

@@ -13,7 +13,7 @@ use tauri::{
 };
 use windows_sys::Win32::Foundation::{HWND, POINT};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetForegroundWindow, SW_HIDE, SW_SHOWNOACTIVATE, ShowWindow,
+    GetCursorPos, GetForegroundWindow, GetWindowThreadProcessId, SW_HIDE, SW_SHOWNOACTIVATE, ShowWindow,
 };
 
 use crate::epic;
@@ -178,20 +178,26 @@ pub fn keyboard_open() -> bool {
 
 /// Abre embaixo, ou em cima se o ponteiro (e o campo que ele clicou) está na metade de baixo.
 pub fn show_keyboard(app: &AppHandle) {
-    let (Some(main), Some(keyboard)) = (app.get_webview_window("main"), app.get_webview_window(KEYBOARD)) else {
-        return;
+    let Some(keyboard) = app.get_webview_window(KEYBOARD) else { return };
+    // No modo desktop o launcher está minimizado: vale a tela da janela da frente.
+    let area = if steam_pad::desktop_active() {
+        // SAFETY: sem argumentos.
+        crate::overlay::monitor_of(unsafe { GetForegroundWindow() } as HWND)
+    } else {
+        app.get_webview_window("main").and_then(|main| {
+            let (size, place) = (main.inner_size().ok()?, main.inner_position().ok()?);
+            Some((place.x, place.y, size.width as i32, size.height as i32))
+        })
     };
-    let (Ok(size), Ok(place)) = (main.inner_size(), main.inner_position()) else {
-        return;
-    };
+    let Some((left, top, width, full)) = area else { return };
     let mut pointer = POINT { x: 0, y: 0 };
     // SAFETY: `pointer` é um POINT válido para escrita.
     unsafe { GetCursorPos(&mut pointer) };
-    let height = (f64::from(size.height) * KEYBOARD_HEIGHT) as u32;
-    let on_top = pointer.y > place.y + size.height as i32 / 2;
-    let y = if on_top { place.y } else { place.y + (size.height - height) as i32 };
-    let _ = keyboard.set_position(PhysicalPosition::new(place.x, y));
-    let _ = keyboard.set_size(PhysicalSize::new(size.width, height));
+    let height = (f64::from(full) * KEYBOARD_HEIGHT) as i32;
+    let on_top = pointer.y > top + full / 2;
+    let y = if on_top { top } else { top + full - height };
+    let _ = keyboard.set_position(PhysicalPosition::new(left, y));
+    let _ = keyboard.set_size(PhysicalSize::new(width as u32, height as u32));
     let _ = app.emit_to(KEYBOARD, "keyboard-shown", ());
     set_keyboard_visible(app, true);
     KEYBOARD_OPEN.store(true, Ordering::SeqCst);
@@ -208,6 +214,13 @@ pub fn keyboard_input(app: &AppHandle, action: &str) {
 
 /// A loja (ou uma janelinha dela) está na frente? Senão tenta trazer.
 fn ready(app: &AppHandle) -> Result<(), String> {
+    // No modo desktop o texto vai para a janela que a pessoa escolheu, fora do launcher.
+    if steam_pad::desktop_active() {
+        let mut owner = 0;
+        // SAFETY: sem argumentos; um identificador nulo só deixa o número em zero.
+        unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut owner) };
+        return if owner != 0 && owner != std::process::id() { Ok(()) } else { Err("Nenhum programa na frente".into()) };
+    }
     let (window, epic) = match app.get_webview_window(WINDOW) {
         Some(window) => (window, false),
         None => (app.get_webview_window(epic::LOGIN_WINDOW).ok_or("Nenhuma página aberta")?, true),

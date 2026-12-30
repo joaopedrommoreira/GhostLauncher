@@ -6,6 +6,7 @@ Construído com Tauri, React, TypeScript e Rust.
 ## O que faz
 
 - Biblioteca da Steam, da Epic Games e jogos adicionados por `.exe`, com capas do SteamGridDB.
+- Mods pelo Vortex, da Nexus Mods, instalado e aberto direto pelo launcher.
 - Instalar, jogar e desinstalar, com o controle virando mouse nas janelas das lojas.
 - Sobreposição no botão Guia: tempo da sessão, print, sair do jogo, desligar.
 - Modo desktop, ajustes de som, vídeo, Wi-Fi, Bluetooth e Windows Update.

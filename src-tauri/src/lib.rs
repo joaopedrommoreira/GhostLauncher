@@ -20,6 +20,8 @@ mod screenshot;
 mod preferences;
 mod live;
 mod manual;
+#[cfg(windows)]
+mod mods;
 mod owned;
 mod session;
 mod steam;
@@ -302,6 +304,14 @@ fn overlay_info(state: State<overlay::Overlay>) -> Result<Option<Playing>, Strin
 
 #[tauri::command(async)]
 fn desktop_mode(app: AppHandle) -> Result<(), String> {
+    overlay::enter_desktop(&app)
+}
+
+/// Abre o Vortex e deixa o controle como mouse, com teclado no RB.
+#[tauri::command(async)]
+fn mods_open(app: AppHandle) -> Result<(), String> {
+    let program = mods::program().ok_or("O Vortex não está instalado")?;
+    Command::new(&program).spawn().map_err(|e| format!("Não consegui abrir o Vortex: {e}"))?;
     overlay::enter_desktop(&app)
 }
 
@@ -807,6 +817,9 @@ pub fn run() {
             epic_install,
             epic_uninstall,
             desktop_mode,
+            mods_open,
+            mods::mods_state,
+            mods::mods_install,
             app_update::app_update_check,
             app_update::app_update_install,
             set_startup,

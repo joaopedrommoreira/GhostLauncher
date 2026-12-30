@@ -12,6 +12,7 @@ import { EpicLogin, SteamLogin } from "./SteamLogin";
 import { SGDB_PAGE, STORES, StoreScreen, type Store } from "./Stores";
 import { useCover } from "./useCover";
 import { useAppUpdate } from "./useAppUpdate";
+import { ModManager, useModManager } from "./ModManager";
 import { useBackground } from "./useBackground";
 import { jumpLetter, letterOf } from "./letters";
 import { useSettings } from "./Settings";
@@ -20,7 +21,7 @@ import { GamePage, movePage, useAchievements, type PageButton, type PageFocus } 
 import { expectChange, play as playSound, screenChanged, setSoundEnabled } from "./sound";
 import "./App.css";
 
-const SHELVES = ["Todos", "Instalados", "Recentes", "Favoritos", "Lojas"] as const;
+const SHELVES = ["Todos", "Instalados", "Mod Manager", "Favoritos", "Lojas"] as const;
 type Shelf = (typeof SHELVES)[number];
 const FAVORITES_KEY = "favoritos";
 const SOUNDS_KEY = "sons";
@@ -28,19 +29,15 @@ const SOUNDS_KEY = "sons";
 type Overlay = { options: { label: string; run?: () => void }[]; title?: string; index: number };
 
 function gamesOn(all: Game[], shelf: Shelf, favorites: string[]): Game[] {
-  if (shelf === "Lojas") return [];
+  if (shelf === "Lojas" || shelf === "Mod Manager") return [];
   if (shelf === "Favoritos") return all.filter((g) => favorites.includes(g.id));
   if (shelf === "Instalados") return all.filter((g) => g.installed !== false || g.download);
-  if (shelf === "Recentes") {
-    return all.filter((g) => g.lastPlayed !== null).sort((a, b) => a.lastPlayed! - b.lastPlayed!);
-  }
   return all;
 }
 
 function emptyText(shelf: Shelf): [string, string] {
   if (shelf === "Favoritos") return ["Estante vazia", "Volte para Todos e aperte Y em um jogo para guardá-lo aqui."];
   if (shelf === "Instalados") return ["Nada instalado", "Em Todos, aperte A em um jogo da Steam para instalar."];
-  if (shelf === "Recentes") return ["Nada jogado ainda", "Os jogos que você abrir aparecem aqui."];
   return ["Sua estante está vazia", "Aperte Start e escolha Adicionar jogo."];
 }
 
@@ -166,6 +163,8 @@ export default function App() {
   const game = games[selected];
 
   const inStores = shelf === "Lojas";
+  const inMods = shelf === "Mod Manager";
+  const mods = useModManager(inMods, setNotice);
   const storeIndex = Math.min(index, STORES.length - 1);
   /** A loja aberta por cima do launcher. */
   const [store, setStore] = useState<Store | null>(null);
@@ -494,6 +493,17 @@ export default function App() {
     });
   }
 
+  /** O botão da aba: instala (depois de confirmar) ou abre o Vortex. */
+  function useMods() {
+    if (mods.installing) return;
+    if (mods.installed) return mods.open();
+    setOverlay({
+      index: 0,
+      title: "Baixar e instalar o Vortex? São cerca de 370 MB, e o Windows vai pedir permissão de administrador.",
+      options: [{ label: "Instalar", run: mods.install }, { label: "Cancelar" }],
+    });
+  }
+
   function confirmRemoval(target: Game) {
     setOverlay({
       index: 0,
@@ -705,12 +715,13 @@ export default function App() {
       if (action === "confirm") openStore(STORES[storeIndex]);
       return;
     }
-    if (!game) return;
-    // Recentes é ordenada por data, então não há letras para pular.
-    if (shelf !== "Recentes") {
-      if (action === "prevLetter") goToLetter(-1);
-      if (action === "nextLetter") goToLetter(1);
+    if (inMods) {
+      if (action === "confirm") useMods();
+      return;
     }
+    if (!game) return;
+    if (action === "prevLetter") goToLetter(-1);
+    if (action === "nextLetter") goToLetter(1);
     if (action === "left") setIndex(Math.max(selected - 1, 0));
     if (action === "right") setIndex(Math.min(selected + 1, games.length - 1));
     if (action === "confirm") openPage(game);
@@ -768,6 +779,10 @@ export default function App() {
         <time>{clock}</time>
       </div>
 
+      {inMods && <ModManager mods={mods} onConfirm={useMods} />}
+
+      {!inMods && (
+        <>
       <section className="details" aria-live="polite">
         {inStores ? (
           <>
@@ -865,16 +880,18 @@ export default function App() {
           </li>
         ))}
       </ul>
+        </>
+      )}
 
       <footer>
         <span><kbd>A</kbd> {inStores ? "Entrar na loja" : "Abrir"}</span>
-        {!inStores && <span><kbd>Y</kbd> Favoritar</span>}
+        {!inStores && !inMods && <span><kbd>Y</kbd> Favoritar</span>}
         {game?.source === "Manual" && <span><kbd>X</kbd> Remover</span>}
         {(game?.source === "Steam" || game?.source === "Epic") && game.installed && (
           <span><kbd>X</kbd> Desinstalar</span>
         )}
         <span><kbd>LB</kbd> <kbd>RB</kbd> Trocar estante</span>
-        {shelf !== "Recentes" && !inStores && <span><kbd>LT</kbd> <kbd>RT</kbd> Pular letra</span>}
+        {!inStores && !inMods && <span><kbd>LT</kbd> <kbd>RT</kbd> Pular letra</span>}
         <span><kbd>Start</kbd> Menu</span>
       </footer>
 

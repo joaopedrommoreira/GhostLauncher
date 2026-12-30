@@ -1,7 +1,7 @@
 [package]
 name = "joaoconsolee"
 license = "GPL-3.0-only"
-version = "0.1.0"
+version = "0.1.1"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2024"
@@ -33,6 +33,7 @@ argon2 = "0.6.0"
 aes-gcm = "0.11.1"
 getrandom = "0.4.4"
 tauri-plugin-updater = "2"
+sha2 = "0.10"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
